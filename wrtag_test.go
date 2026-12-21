@@ -175,7 +175,7 @@ func TestReflinkCanModifyDest(t *testing.T) {
 	assert.False(t, dryRunReflink.CanModifyDest())
 }
 
-func TestWriteReleaseTotalsCountOnlyAudio(t *testing.T) {
+func TestWriteReleaseTrackTotalCountsOnlyAudio(t *testing.T) {
 	t.Parallel()
 
 	// an enhanced CD: two songs, a video and a data track, then a DVD
@@ -193,5 +193,5 @@ func TestWriteReleaseTotalsCountOnlyAudio(t *testing.T) {
 	tags := map[string][]string{}
 	WriteRelease(tags, release, musicbrainz.LabelInfo{}, nil, &release.Media[0], &release.Media[0].Tracks[0])
 	assert.Equal(t, "2", normtag.Get(tags, normtag.TrackTotal))
-	assert.Equal(t, "1", normtag.Get(tags, normtag.DiscTotal))
+	assert.Equal(t, "2", normtag.Get(tags, normtag.DiscTotal)) // DISCNUMBER keeps the DVD's place
 }
