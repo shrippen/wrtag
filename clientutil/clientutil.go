@@ -3,10 +3,13 @@
 package clientutil
 
 import (
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
+	"syscall"
 	"time"
 )
 
@@ -43,8 +46,9 @@ func WithRetry(maxAttempts int) Middleware {
 		return RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 			for attempt := 1; ; attempt++ {
 				resp, err := next.RoundTrip(r)
-				// a dropped connection is often gone a moment later, like a busy server
-				dropped := err != nil && r.Context().Err() == nil
+				// a connection the server dropped is often fine a moment later, like a
+				// busy server; a wrong host or certificate is not
+				dropped := err != nil && r.Context().Err() == nil && isDropped(err)
 				if err != nil && (!dropped || attempt >= maxAttempts || r.Body != nil) {
 					return nil, err
 				}
@@ -106,4 +110,8 @@ func Wrap(c *http.Client, mw Middleware) *http.Client {
 	}
 	c.Transport = mw(c.Transport)
 	return c
+}
+
+func isDropped(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET)
 }
