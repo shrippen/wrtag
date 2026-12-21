@@ -405,17 +405,6 @@ func audioTrackTotal(media *musicbrainz.Media) int {
 	return total
 }
 
-// audioDiscTotal counts the media that become files, so that a CD + DVD gets a
-// total of 1
-func audioDiscTotal(release *musicbrainz.Release) int {
-	var total int
-	for _, media := range release.Media {
-		if isAudioMedia(media) {
-			total++
-		}
-	}
-	return total
-}
 
 // PathTags associates a file path with its tags.
 type PathTags struct {
@@ -614,7 +603,7 @@ func WriteRelease(
 	normtag.Set(t, normtag.TrackNumber, trimZero(strconv.Itoa(trk.Position))...)
 	normtag.Set(t, normtag.TrackTotal, trimZero(strconv.Itoa(audioTrackTotal(media)))...)
 	normtag.Set(t, normtag.DiscNumber, trimZero(strconv.Itoa(media.Position))...)
-	normtag.Set(t, normtag.DiscTotal, trimZero(strconv.Itoa(audioDiscTotal(release)))...)
+	normtag.Set(t, normtag.DiscTotal, trimZero(strconv.Itoa(len(release.Media)))...)
 	normtag.Set(t, normtag.DiscSubtitle, trimZero(media.Title)...)
 
 	normtag.Set(t, normtag.ISRC, trimZero(trk.Recording.ISRCs...)...)

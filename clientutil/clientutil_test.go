@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -36,4 +37,22 @@ func TestWithRetryDroppedConnection(t *testing.T) {
 	resp.Body.Close()
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, 2, calls)
+}
+
+func TestWithRetryNoHost(t *testing.T) {
+	t.Parallel()
+
+	// a refused connection is no dropped one: it fails at once
+	srv := httptest.NewServer(http.NotFoundHandler())
+	addr := srv.URL
+	srv.Close()
+
+	client := &http.Client{Transport: WithRetry(3)(http.DefaultTransport)}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, addr, nil)
+	require.NoError(t, err)
+
+	start := time.Now()
+	_, err = client.Do(req)
+	require.Error(t, err)
+	assert.Less(t, time.Since(start), time.Second)
 }
