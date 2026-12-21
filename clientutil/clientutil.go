@@ -43,18 +43,22 @@ func WithRetry(maxAttempts int) Middleware {
 		return RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 			for attempt := 1; ; attempt++ {
 				resp, err := next.RoundTrip(r)
-				if err != nil {
+				// a dropped connection is often gone a moment later, like a busy server
+				dropped := err != nil && r.Context().Err() == nil
+				if err != nil && (!dropped || attempt >= maxAttempts || r.Body != nil) {
 					return nil, err
 				}
-				if (resp.StatusCode != http.StatusTooManyRequests && resp.StatusCode != http.StatusServiceUnavailable) || attempt >= maxAttempts || r.Body != nil {
+				if err == nil && ((resp.StatusCode != http.StatusTooManyRequests && resp.StatusCode != http.StatusServiceUnavailable) || attempt >= maxAttempts || r.Body != nil) {
 					return resp, nil
 				}
 
 				wait := time.Duration(attempt) * time.Second
-				if secs, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && secs > 0 {
-					wait = time.Duration(secs) * time.Second
+				if resp != nil {
+					if secs, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && secs > 0 {
+						wait = time.Duration(secs) * time.Second
+					}
+					resp.Body.Close()
 				}
-				resp.Body.Close()
 
 				select {
 				case <-r.Context().Done():
