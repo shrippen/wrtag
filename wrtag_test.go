@@ -1,6 +1,7 @@
 package wrtag
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -194,4 +195,21 @@ func TestWriteReleaseTotalsCountOnlyAudio(t *testing.T) {
 	WriteRelease(tags, release, musicbrainz.LabelInfo{}, nil, &release.Media[0], &release.Media[0].Tracks[0])
 	assert.Equal(t, "2", normtag.Get(tags, normtag.TrackTotal))
 	assert.Equal(t, "1", normtag.Get(tags, normtag.DiscTotal))
+}
+
+func TestWriteReleaseKeepsDatePrecision(t *testing.T) {
+	t.Parallel()
+
+	var release musicbrainz.Release
+	require.NoError(t, json.Unmarshal([]byte(`{
+		"title": "Album",
+		"date": "2003",
+		"release-group": {"first-release-date": "1999-05"},
+		"media": [{"position": 1, "track-count": 1, "tracks": [{"title": "One", "position": 1}]}]
+	}`), &release))
+
+	tags := map[string][]string{}
+	WriteRelease(tags, &release, musicbrainz.LabelInfo{}, nil, &release.Media[0], &release.Media[0].Tracks[0])
+	assert.Equal(t, "2003", normtag.Get(tags, normtag.Date))
+	assert.Equal(t, "1999-05", normtag.Get(tags, normtag.OriginalDate))
 }
